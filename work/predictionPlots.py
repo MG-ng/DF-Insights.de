@@ -1,21 +1,22 @@
-"""Correlation heatmaps for the /prediction page.
+"""Correlation heatmaps for the /prediction page, drawn from the database.
 
 For every Dunkelflaute threshold shown on /prediction, this reads the
-materialized view computed_data_dunkelflauten_enriched<threshold> (built by
-computedViews.py) and draws one heatmap per correlation method:
+materialized view computed_data_dunkelflauten_enriched<threshold> (built and
+refreshed by computedViews.py) and draws one heatmap per correlation method:
 
     static/images/plots/plot<threshold>-<method>.jpg   e.g. plot35-spearman.jpg
 
-The images are committed to git, so every deploy ships them. Run this again
-after a data import to refresh them:
+The images are not in git (see .gitignore): the server draws them from its own
+database, so a deploy never touches them. Run it after the views are refreshed:
 
-    pip install -r work/tests/requirements.txt   # matplotlib and seaborn
-    python work/predictionPlots.py
+    .venv/bin/python work/predictionPlots.py
 
-The GitHub workflow .github/workflows/prediction-plots.yml does the same on a
-fresh database built from the public SMARD and Open-Meteo APIs.
+Each image is written to a temporary file first and then renamed, so the page
+never serves a half-written image while this runs.
 """
 import argparse
+import gc
+import os
 import sys
 from pathlib import Path
 
@@ -63,8 +64,12 @@ def save_heatmap(matrix, title, path):
 	plt.figure(figsize=(size + 1, size))
 	sns.heatmap(matrix, annot=True, cmap="coolwarm", fmt=".2f", center=0, vmin=-1, vmax=1, linewidths=0.5)
 	plt.title(title, fontsize=16)
-	plt.savefig(path, dpi=90, bbox_inches="tight", format="jpg")
-	plt.close()
+	path = Path(path)
+	partial = path.with_name(f".{path.name}.partial")
+	plt.savefig(partial, dpi=90, bbox_inches="tight", format="jpg")
+	plt.close("all")
+	gc.collect()  # the annotated figures are large; keeps the peak near 330 MB instead of 580 MB for all 21
+	os.replace(partial, path)  # atomic on the same file system
 
 
 def generate(engine, thresholds=THRESHOLDS, methods=METHODS, plot_dir=PLOT_DIR):

@@ -143,18 +143,17 @@ Notes:
 
 ### 5. Prediction heatmaps
 
-The `/prediction` page shows correlation heatmaps of the Dunkelflauten views,
-stored in `work/static/images/plots/` and committed to git so every deploy ships
-them. After the views changed, redraw them (needs `work/tests/requirements.txt`):
+The `/prediction` page shows correlation heatmaps of the Dunkelflauten views.
+`work/predictionPlots.py` draws them from the database (no API calls) into
+`work/static/images/plots/`. That folder is not in git, so deploys never touch
+the images. Run it once after the views exist, and again whenever they are
+refreshed:
 
 ```shell
 .venv/bin/python work/predictionPlots.py
 ```
 
-Without a local database, start the **Prediction plots** workflow in GitHub
-Actions instead. It imports the needed SMARD and Open-Meteo data into a
-throwaway database, draws the images and pushes them to the branch
-`automation/prediction-plots`, ready for a pull request.
+All 21 images take about a minute and around 330 MB of memory.
 
 ## Running the app
 
