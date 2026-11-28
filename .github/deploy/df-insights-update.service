@@ -21,11 +21,11 @@ ExecStart=/srv/df-insights/.venv/bin/python -u /srv/df-insights/work/updateDatab
 Nice=10
 IOSchedulingClass=idle
 TimeoutStartSec=2h
-# The job only writes its API cache and the exported datasets; everything else stays read-only
+# The job only writes its API cache and the plots; everything else stays read-only
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=read-only
 ReadWritePaths=-/srv/df-insights/work/.cache
-# static/data*.h5 (exportColabData.py) and static/images/plots/ (predictionPlots.py)
-ReadWritePaths=/srv/df-insights/work/static
+# The /prediction heatmaps (predictionPlots.py)
+ReadWritePaths=/srv/df-insights/work/static/images/plots

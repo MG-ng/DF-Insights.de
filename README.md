@@ -26,7 +26,6 @@ work/
   config.py               Reads .env (database and server settings)
   databaseSetupAll.py     Runs the full database setup, step by step
   updateDatabase.py       Fetches only the newest data and refreshes the views (run on a timer)
-  exportColabData.py      Writes static/data.h5 for the Colab notebook (called by updateDatabase.py)
   computedViews.py        Builds the materialized views used by the website
   predictionPlots.py      Draws the correlation heatmaps shown on /prediction
   Helper.py               Filters, regions and resolutions shared by app and imports
@@ -160,12 +159,11 @@ refreshes the materialized views:
 | smard    | Per filter and resolution, the SMARD bucket with the newest stored value, all newer ones and one older one (SMARD revises recent values) |
 | weather  | Historical Open-Meteo weather from three days before the newest complete hour up to today |
 | forecast | Previous-run forecasts per model from four days before the newest stored hour up to today |
-| export   | Writes `work/static/data.h5` (and `data-<model>.h5`) for the Colab notebook, hourly from 2024 on (`work/exportColabData.py`) |
 | plots    | Redraws the /prediction heatmaps in `work/static/images/plots/` (`work/predictionPlots.py`), in its own process |
 
 Values are upserted or their time range is replaced, so running it twice changes
 nothing. Views are refreshed `CONCURRENTLY`, so the website keeps working; pass
-`--skip-views` to leave them alone, `--skip-export` to skip the `.h5` files, or `--skip-plots` to skip the heatmaps. Only one update runs per database at a time.
+`--skip-views` to leave them alone, or `--skip-plots` to skip the heatmaps. Only one update runs per database at a time.
 On the server a systemd timer runs it four times a day, see
 [Automatic data updates](.github/deploy/SETUP.md#automatic-data-updates).
 

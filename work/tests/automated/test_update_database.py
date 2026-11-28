@@ -197,17 +197,6 @@ def test_forecast_start_date_from_unix_seconds( connection ):
 	assert updateDatabase.forecast_start_date( connection, "gfs_global", None ) is None
 
 
-def test_hdf_export_replaces_the_file_atomically( tmp_path ):
-	import pandas as pd
-	from exportColabData import write_hdf_atomically
-
-	target = tmp_path / "data.h5"
-	write_hdf_atomically( pd.DataFrame( { "a": [ 1.0, 2.0 ] } ), target )
-	write_hdf_atomically( pd.DataFrame( { "a": [ 3.0 ] } ), target )
-	assert pd.read_hdf( target ).to_dict( "list" ) == { "a": [ 3.0 ] }
-	assert [ path.name for path in tmp_path.iterdir() ] == [ "data.h5" ]
-
-
 def test_plot_step_runs_the_script_and_reports_failures( tmp_path, monkeypatch ):
 	script = tmp_path / "predictionPlots.py"
 	monkeypatch.setattr( updateDatabase, "PLOT_SCRIPT", script )

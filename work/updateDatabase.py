@@ -8,8 +8,7 @@ Fetches only what is new since the last run and refreshes the materialized views
 2. Open-Meteo historical weather: from three days before the newest complete hour to today.
 3. Open-Meteo previous-run forecasts: per model, from four days before the newest stored hour to today.
 4. All materialized views, refreshed CONCURRENTLY where possible so the website keeps working.
-5. The Colab datasets static/data.h5 and static/data-<model>.h5 (exportColabData.py).
-6. The /prediction heatmaps in static/images/plots/ (predictionPlots.py, when present).
+5. The /prediction heatmaps in static/images/plots/ (predictionPlots.py, when present).
 
 The database must have been set up once with databaseSetupAll.py. Meant to run on a timer
 (see .github/deploy/df-insights-update.timer), but can also be run by hand:
@@ -162,12 +161,6 @@ def refresh_views():
         raise RuntimeError("Refreshing the materialized views failed.")
 
 
-def export_datasets():
-    from exportColabData import export_colab_data
-
-    export_colab_data(log=log)
-
-
 def draw_prediction_plots():
     """Redraw the /prediction heatmaps from the refreshed views.
 
@@ -192,8 +185,7 @@ def parse_arguments(argv=None):
     parser.add_argument("--only", action="append", choices=SOURCES,
                         help="Update only this source (repeatable). Default: all.")
     parser.add_argument("--skip-views", action="store_true",
-                        help="Do not refresh the materialized views (and skip the export and plots).")
-    parser.add_argument("--skip-export", action="store_true", help="Do not write static/data*.h5.")
+                        help="Do not refresh the materialized views (and do not redraw the plots).")
     parser.add_argument("--skip-plots", action="store_true", help="Do not redraw the /prediction heatmaps.")
     parser.add_argument("--since", type=date.fromisoformat, metavar="YYYY-MM-DD",
                         help="Refetch everything from this UTC date on instead of from the newest stored data.")
@@ -242,14 +234,7 @@ def main(argv=None):
             except Exception as error:
                 failures.append("views")
                 log(f"{error!r}")
-            # The export reads the views, so it only runs on fresh ones
-            if not arguments.skip_export and "views" not in failures:
-                log("Exporting the Colab datasets ...")
-                try:
-                    export_datasets()
-                except Exception as error:
-                    failures.append("export")
-                    log(f"Exporting the datasets failed: {error!r}")
+            # The plots read the views, so they are only drawn from fresh ones
             if not arguments.skip_plots and "views" not in failures:
                 log("Drawing the prediction heatmaps ...")
                 try:

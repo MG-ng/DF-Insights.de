@@ -165,17 +165,15 @@ Once the deploy worked:
 `work/updateDatabase.py` fetches only what is new since its last run (SMARD
 power data, Open-Meteo weather and previous-run forecasts) and refreshes the
 materialized views with `REFRESH ... CONCURRENTLY`, so the website keeps
-answering during the refresh. Then it writes the Colab datasets
-`work/static/data.h5` and `work/static/data-<model>.h5`, served at
-https://df-insights.de/static/data.h5, and redraws the /prediction heatmaps
-in `work/static/images/plots/`. Both are untracked, so deploys keep them. It needs a database that `databaseSetupAll.py`
+answering during the refresh. Then it redraws the /prediction heatmaps in
+`work/static/images/plots/` (untracked, so deploys keep them). It needs a database that `databaseSetupAll.py`
 has set up once. A systemd timer runs it four times a day (00:15, 06:15, 12:15
 and 18:15 UTC) as `deploy`, from the checkout, so a deploy also updates the job.
 
 Install it once (as `ubuntu`):
 
 ```shell
-sudo -u deploy install -d -m 755 /srv/df-insights/work/.cache
+sudo -u deploy install -d -m 755 /srv/df-insights/work/.cache /srv/df-insights/work/static/images/plots
 sudo install -m 644 /srv/df-insights/.github/deploy/df-insights-update.service /srv/df-insights/.github/deploy/df-insights-update.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl start df-insights-update.service     # first run by hand; catches up everything since the last import
@@ -197,7 +195,7 @@ WorkingDirectory=/home/ubuntu/work
 ExecStart=
 ExecStart=/home/ubuntu/work/.venv/bin/python -u /home/ubuntu/work/work/updateDatabase.py
 ReadWritePaths=
-ReadWritePaths=-/home/ubuntu/work/work/.cache /home/ubuntu/work/work/static
+ReadWritePaths=-/home/ubuntu/work/work/.cache /home/ubuntu/work/work/static/images/plots
 Environment=MPLCONFIGDIR=/home/ubuntu/work/work/.cache/matplotlib
 ProtectHome=false
 ```
@@ -206,7 +204,6 @@ Day to day:
 
 - **Logs:** `journalctl -u df-insights-update.service --since today`
 - **Update now:** `sudo systemctl start df-insights-update.service`
-- **Only rebuild data.h5:** `sudo -u deploy /srv/df-insights/.venv/bin/python -u /srv/df-insights/work/exportColabData.py`
 - **Refetch a period** (e.g. after SMARD corrected older data):
   `sudo -u deploy /srv/df-insights/.venv/bin/python -u /srv/df-insights/work/updateDatabase.py --since 2026-06-01`
 - **Pause it** during a full rebuild with `databaseSetupAll.py`:
