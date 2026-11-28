@@ -28,6 +28,7 @@ work/
   updateDatabase.py       Fetches only the newest data and refreshes the views (run on a timer)
   exportColabData.py      Writes static/data.h5 for the Colab notebook (called by updateDatabase.py)
   computedViews.py        Builds the materialized views used by the website
+  predictionPlots.py      Draws the correlation heatmaps shown on /prediction
   Helper.py               Filters, regions and resolutions shared by app and imports
   psqlDatabase/           Schema creation, SMARD/Open-Meteo import and SQL queries
   templates/              Jinja2 pages (index, features, usage, prediction, about)
@@ -167,6 +168,19 @@ nothing. Views are refreshed `CONCURRENTLY`, so the website keeps working; pass
 `--skip-views` to leave them alone, `--skip-export` to skip the `.h5` files, or `--skip-plots` to skip the heatmaps. Only one update runs per database at a time.
 On the server a systemd timer runs it four times a day, see
 [Automatic data updates](.github/deploy/SETUP.md#automatic-data-updates).
+
+### 6. Prediction heatmaps
+
+The `/prediction` page shows correlation heatmaps of the Dunkelflauten views.
+`work/predictionPlots.py` draws them from the database (no API calls) into
+`work/static/images/plots/`. That folder is not in git, so deploys never touch
+the images. `updateDatabase.py` redraws them after every view refresh; to draw them by hand:
+
+```shell
+.venv/bin/python work/predictionPlots.py
+```
+
+All 21 images take about a minute and around 330 MB of memory.
 
 ## Running the app
 

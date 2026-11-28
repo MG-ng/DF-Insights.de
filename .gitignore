@@ -21,3 +21,6 @@ dist/
 build/
 .pytest_cache/
 .app-version
+
+# Drawn on the server from the database (work/predictionPlots.py)
+/work/static/images/plots/
