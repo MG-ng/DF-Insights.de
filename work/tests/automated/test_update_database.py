@@ -152,7 +152,7 @@ def test_since_loads_columns_without_data( connection ):
 
 # ---- weather start dates and the run as a whole ------------------------------------------------
 
-def test_weather_starts_three_days_before_the_newest_complete_hour( connection ):
+def test_weather_starts_seven_days_before_the_newest_complete_hour( connection ):
 	with connection.cursor() as cursor:
 		cursor.execute( f"DROP TABLE IF EXISTS {TABLE_NAME_OPEN_METEO}" )
 		cursor.execute( f"""CREATE TABLE {TABLE_NAME_OPEN_METEO}
@@ -161,7 +161,7 @@ def test_weather_starts_three_days_before_the_newest_complete_hour( connection )
 							('2026-11-20 05:00+00', 4.2, 0), ('2026-11-25 05:00+00', NULL, NULL)""" )
 	connection.commit()
 	try:
-		assert updateDatabase.weather_start_date( connection, None ) == date( 2026, 11, 17 )
+		assert updateDatabase.weather_start_date( connection, None ) == date( 2026, 11, 13 )
 		assert updateDatabase.weather_start_date( connection, date( 2026, 1, 1 ) ) == date( 2026, 1, 1 )
 	finally:
 		with connection.cursor() as cursor:

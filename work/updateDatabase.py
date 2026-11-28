@@ -5,7 +5,7 @@ Fetches only what is new since the last run and refreshes the materialized views
 1. SMARD: for every raw filter and resolution, the newest buckets (the one holding the
    newest stored value, every newer one and one older one, because SMARD revises recent
    values). Values are upserted, so running it twice changes nothing.
-2. Open-Meteo historical weather: from three days before the newest complete hour to today.
+2. Open-Meteo historical weather: from seven days before the newest complete hour to today.
 3. Open-Meteo previous-run forecasts: per model, from four days before the newest stored hour to today.
 4. All materialized views, refreshed CONCURRENTLY where possible so the website keeps working.
 5. The /prediction heatmaps in static/images/plots/ (predictionPlots.py, when present).
@@ -40,7 +40,7 @@ from Helper import TABLE_NAME_FORECASTS, TABLE_NAME_OPEN_METEO, TABLE_NAME_SMARD
 
 SOURCES = ("smard", "weather", "forecast")
 LOCK_ID = 0x0DF1_05E7  # pg_advisory_lock key: only one update at a time per database
-WEATHER_OVERLAP = timedelta(days=3)    # archive data for the last days is still being filled in
+WEATHER_OVERLAP = timedelta(days=7)    # the archive replaces preliminary values of the last days (ERA5: ~5 days)
 FORECAST_OVERLAP = timedelta(days=4)   # previous_day1..3 of an hour arrive up to three days later
 PLOT_SCRIPT = WORK_DIR / "predictionPlots.py"
 PLOT_TIMEOUT_SECONDS = 30 * 60

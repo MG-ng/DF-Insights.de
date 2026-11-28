@@ -157,7 +157,7 @@ refreshes the materialized views:
 | Source   | What it fetches again                                                                 |
 |----------|---------------------------------------------------------------------------------------|
 | smard    | Per filter and resolution, the SMARD bucket with the newest stored value, all newer ones and one older one (SMARD revises recent values) |
-| weather  | Historical Open-Meteo weather from three days before the newest complete hour up to today |
+| weather  | Historical Open-Meteo weather from seven days before the newest complete hour up to today |
 | forecast | Previous-run forecasts per model from four days before the newest stored hour up to today |
 | plots    | Redraws the /prediction heatmaps in `work/static/images/plots/` (`work/predictionPlots.py`), in its own process |
 
