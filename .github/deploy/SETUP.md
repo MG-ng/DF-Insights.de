@@ -160,6 +160,71 @@ Once the deploy worked:
 - Remove the old sudo rule for `ubuntu` from `/etc/sudoers.d/df-insights-deploy`
   if you had added one; the file should only contain the `deploy` line.
 
+## Automatic data updates
+
+`work/updateDatabase.py` fetches only what is new since its last run (SMARD
+power data, Open-Meteo weather and previous-run forecasts) and refreshes the
+materialized views with `REFRESH ... CONCURRENTLY`, so the website keeps
+answering during the refresh. Then it redraws the /prediction heatmaps in
+`work/static/images/plots/` (untracked, so deploys keep them). It needs a database that `databaseSetupAll.py`
+has set up once. A systemd timer runs it four times a day (00:15, 06:15, 12:15
+and 18:15 UTC) as `deploy`, from the checkout, so a deploy also updates the job.
+
+On a server with 1 GB of RAM, add a swap file first, so the heatmap step
+(about 330 MB) never competes with Gunicorn and PostgreSQL for the last free
+memory:
+
+```shell
+sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
+sudo mkswap /swapfile && sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab     # keep it after a reboot
+echo 'vm.swappiness=10' | sudo tee /etc/sysctl.d/99-swappiness.conf && sudo sysctl -p /etc/sysctl.d/99-swappiness.conf
+free -m                                                       # Swap: 2047 total
+```
+
+Install it once (as `ubuntu`):
+
+```shell
+sudo -u deploy install -d -m 755 /srv/df-insights/work/.cache /srv/df-insights/work/static/images/plots
+sudo install -m 644 /srv/df-insights/.github/deploy/df-insights-update.service /srv/df-insights/.github/deploy/df-insights-update.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl start df-insights-update.service     # first run by hand; catches up everything since the last import
+journalctl -u df-insights-update.service -n 50      # should end with "Update completed"
+sudo systemctl enable --now df-insights-update.timer
+systemctl list-timers df-insights-update.timer      # shows the next run
+```
+
+The first run after a long pause catches up the whole gap and can take a while;
+later runs take a few minutes, mostly for the view refresh. If the app still runs
+from `/home/ubuntu/work`, point the unit at it with
+`sudo systemctl edit df-insights-update.service`:
+
+```ini
+[Service]
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/work
+ExecStart=
+ExecStart=/home/ubuntu/work/.venv/bin/python -u /home/ubuntu/work/work/updateDatabase.py
+ReadWritePaths=
+ReadWritePaths=-/home/ubuntu/work/work/.cache /home/ubuntu/work/work/static/images/plots
+Environment=MPLCONFIGDIR=/home/ubuntu/work/work/.cache/matplotlib
+ProtectHome=false
+```
+
+Day to day:
+
+- **Logs:** `journalctl -u df-insights-update.service --since today`
+- **Update now:** `sudo systemctl start df-insights-update.service`
+- **Refetch a period** (e.g. after SMARD corrected older data):
+  `sudo -u deploy /srv/df-insights/.venv/bin/python -u /srv/df-insights/work/updateDatabase.py --since 2026-06-01`
+- **Pause it** during a full rebuild with `databaseSetupAll.py`:
+  `sudo systemctl stop df-insights-update.timer`, and `start` it again afterwards.
+  Both share a database lock: an update that starts during the rebuild exits
+  right away, and the rebuild refuses to start while an update runs.
+- If the units change in the repo, copy them again as above and run
+  `sudo systemctl daemon-reload`.
+
 ## New deploy key (only for a fresh setup or after a leak)
 
 ```shell

@@ -25,6 +25,7 @@ work/
   app.py                  Flask app and HTTP routes
   config.py               Reads .env (database and server settings)
   databaseSetupAll.py     Runs the full database setup, step by step
+  updateDatabase.py       Fetches only the newest data and refreshes the views (run on a timer)
   computedViews.py        Builds the materialized views used by the website
   predictionPlots.py      Draws the correlation heatmaps shown on /prediction
   Helper.py               Filters, regions and resolutions shared by app and imports
@@ -35,7 +36,7 @@ work/
   tests/                  Exploration scripts and experiments (with their own requirements.txt)
   tests/automated/        Automated test suite (pytest)
 .github/workflows/        CI checks, approval-gated deploy and the nightly production check
-.github/deploy/           Server deploy script and its one-time setup (SETUP.md)
+.github/deploy/           Server deploy script, data-update timer and their one-time setup (SETUP.md)
 ```
 
 ## Requirements
@@ -141,13 +142,37 @@ Notes:
   .venv/bin/python -u work/databaseSetupAll.py --start-at forecast-weather
   ```
 
-### 5. Prediction heatmaps
+### 5. Keep the data up to date
+
+After the first setup there is no need to rebuild the database for new data.
+`work/updateDatabase.py` fetches only what is new since the last run and
+refreshes the materialized views:
+
+```shell
+.venv/bin/python -u work/updateDatabase.py                      # everything
+.venv/bin/python -u work/updateDatabase.py --only smard          # one source: smard, weather or forecast
+.venv/bin/python -u work/updateDatabase.py --since 2026-06-01    # refetch from this UTC date on
+```
+
+| Source   | What it fetches again                                                                 |
+|----------|---------------------------------------------------------------------------------------|
+| smard    | Per filter and resolution, the SMARD bucket with the newest stored value, all newer ones and one older one (SMARD revises recent values) |
+| weather  | Historical Open-Meteo weather from seven days before the newest complete hour up to today |
+| forecast | Previous-run forecasts per model from four days before the newest stored hour up to today |
+| plots    | Redraws the /prediction heatmaps in `work/static/images/plots/` (`work/predictionPlots.py`), in its own process |
+
+Values are upserted or their time range is replaced, so running it twice changes
+nothing. Views are refreshed `CONCURRENTLY`, so the website keeps working; pass
+`--skip-views` to leave them alone, or `--skip-plots` to skip the heatmaps. Only one update runs per database at a time.
+On the server a systemd timer runs it four times a day, see
+[Automatic data updates](.github/deploy/SETUP.md#automatic-data-updates).
+
+### 6. Prediction heatmaps
 
 The `/prediction` page shows correlation heatmaps of the Dunkelflauten views.
 `work/predictionPlots.py` draws them from the database (no API calls) into
 `work/static/images/plots/`. That folder is not in git, so deploys never touch
-the images. Run it once after the views exist, and again whenever they are
-refreshed:
+the images. `updateDatabase.py` redraws them after every view refresh; to draw them by hand:
 
 ```shell
 .venv/bin/python work/predictionPlots.py

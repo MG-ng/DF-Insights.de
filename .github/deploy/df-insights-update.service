@@ -1,0 +1,35 @@
+# Fetches the newest SMARD and Open-Meteo data into PostgreSQL and refreshes the
+# materialized views (work/updateDatabase.py). Started by df-insights-update.timer.
+# Install: see "Automatic data updates" in .github/deploy/SETUP.md
+#
+# Paths match the /srv/df-insights layout of SETUP.md. For a different layout,
+# override them with `sudo systemctl edit df-insights-update.service`.
+[Unit]
+Description=DF Insights: fetch the newest SMARD and Open-Meteo data
+Wants=network-online.target
+After=network-online.target postgresql.service
+
+[Service]
+Type=oneshot
+User=deploy
+Group=deploy
+WorkingDirectory=/srv/df-insights
+# matplotlib (predictionPlots.py) needs a writable config/cache directory
+Environment=MPLCONFIGDIR=/srv/df-insights/work/.cache/matplotlib
+ExecStart=/srv/df-insights/.venv/bin/python -u /srv/df-insights/work/updateDatabase.py
+# Never let an import job slow down the website noticeably
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=2h
+# On the 1 GB server: if the job (about 110 MB, plus about 330 MB while the plots are
+# drawn) ever needs more, the kernel kills this job, not Gunicorn or PostgreSQL.
+MemoryMax=700M
+OOMPolicy=kill
+# The job only writes its API cache and the plots; everything else stays read-only
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=-/srv/df-insights/work/.cache
+# The /prediction heatmaps (predictionPlots.py)
+ReadWritePaths=/srv/df-insights/work/static/images/plots
