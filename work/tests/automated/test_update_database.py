@@ -174,7 +174,7 @@ def test_only_one_update_runs_at_a_time( connection, capsys ):
 		cursor.execute( "SELECT pg_advisory_lock(%s)", (updateDatabase.LOCK_ID,) )
 	try:
 		assert updateDatabase.main( [ "--only", "smard", "--skip-views" ] ) == 0
-		assert "Another update is still running" in capsys.readouterr().out
+		assert "is still running on this database" in capsys.readouterr().out
 	finally:
 		with connection.cursor() as cursor:
 			cursor.execute( "SELECT pg_advisory_unlock(%s)", (updateDatabase.LOCK_ID,) )
@@ -209,3 +209,36 @@ def test_plot_step_runs_the_script_and_reports_failures( tmp_path, monkeypatch )
 	script.write_text( "raise SystemExit(3)\n" )
 	with pytest.raises( RuntimeError, match = "status 3" ):
 		updateDatabase.draw_prediction_plots()
+
+
+def test_full_setup_refuses_to_start_while_an_update_holds_the_lock( connection, monkeypatch, capsys ):
+	import databaseSetupAll
+
+	monkeypatch.setattr( "sys.argv", [ "databaseSetupAll.py", "--start-at", "views" ] )
+	monkeypatch.setattr( databaseSetupAll, "run_step", lambda *args: pytest.fail( "must not run a step" ) )
+	with connection.cursor() as cursor:
+		cursor.execute( "SELECT pg_advisory_lock(%s)", (updateDatabase.LOCK_ID,) )
+	try:
+		assert databaseSetupAll.main() == 1
+		assert "A data update (updateDatabase.py) is running" in capsys.readouterr().out
+	finally:
+		with connection.cursor() as cursor:
+			cursor.execute( "SELECT pg_advisory_unlock(%s)", (updateDatabase.LOCK_ID,) )
+		connection.commit()
+
+
+def test_full_setup_holds_the_lock_while_its_steps_run( database, monkeypatch ):
+	import databaseSetupAll
+
+	seen = []
+
+	def fake_step( *args ):
+		with psycopg2.connect( **database ) as other, other.cursor() as cursor:
+			cursor.execute( "SELECT pg_try_advisory_lock(%s)", (updateDatabase.LOCK_ID,) )
+			seen.append( cursor.fetchone()[ 0 ] )
+		return True
+
+	monkeypatch.setattr( "sys.argv", [ "databaseSetupAll.py", "--start-at", "views" ] )
+	monkeypatch.setattr( databaseSetupAll, "run_step", fake_step )
+	assert databaseSetupAll.main() == 0
+	assert seen == [ False ]  # an update starting now would find the lock taken

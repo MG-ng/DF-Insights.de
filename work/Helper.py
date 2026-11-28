@@ -15,6 +15,8 @@ VIEW_NAME_DUNKELFLAUTEN_STATS = 'computed_data_dunkelflauten_enriched'
 VIEW_NAME_HISTORICAL_WEATHER_AGG = 'computed_data_historical_weather_agg'
 VIEW_NAME_WEATHER_FORECASTS_AGG = 'computed_data_weather_forecasts_agg'
 FLAG = -1e8
+# pg_advisory_lock key held by databaseSetupAll.py and updateDatabase.py: only one of them writes at a time
+DATA_IMPORT_LOCK_ID = 0x0DF1_05E7
 
 OTHER_THAN_SMARD_FILTER_IDs = { 1, 2, 4, 5, 6, 7, 10, 11, 12, 13, 14, 15, 16, 17 }
 # KEEP SPECIFIC IDS IN REGARD TO THEIR MEANING, they're used in the DB setup

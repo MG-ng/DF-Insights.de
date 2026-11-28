@@ -35,11 +35,11 @@ for path in (WORK_DIR, WORK_DIR / "psqlDatabase"):
 import psycopg2  # noqa: E402
 
 from config import DB_PARAMS  # noqa: E402
-from Helper import TABLE_NAME_FORECASTS, TABLE_NAME_OPEN_METEO, TABLE_NAME_SMARD  # noqa: E402
+from Helper import DATA_IMPORT_LOCK_ID, TABLE_NAME_FORECASTS, TABLE_NAME_OPEN_METEO, TABLE_NAME_SMARD  # noqa: E402
 
 
 SOURCES = ("smard", "weather", "forecast")
-LOCK_ID = 0x0DF1_05E7  # pg_advisory_lock key: only one update at a time per database
+LOCK_ID = DATA_IMPORT_LOCK_ID  # shared with databaseSetupAll.py
 WEATHER_OVERLAP = timedelta(days=7)    # the archive replaces preliminary values of the last days (ERA5: ~5 days)
 FORECAST_OVERLAP = timedelta(days=4)   # previous_day1..3 of an hour arrive up to three days later
 PLOT_SCRIPT = WORK_DIR / "predictionPlots.py"
@@ -209,7 +209,7 @@ def main(argv=None):
         with connection.cursor() as cursor:
             cursor.execute("SELECT pg_try_advisory_lock(%s)", (LOCK_ID,))
             if not cursor.fetchone()[0]:
-                log("Another update is still running on this database; exiting.")
+                log("Another update or databaseSetupAll.py is still running on this database; exiting.")
                 return 0
         connection.commit()
 

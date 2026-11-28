@@ -11,6 +11,7 @@ from pathlib import Path
 import psycopg2
 
 from config import DB_PARAMS, PROJECT_ROOT, WORK_DIR
+from Helper import DATA_IMPORT_LOCK_ID
 
 
 PSQL_DATABASE_DIR = WORK_DIR / "psqlDatabase"
@@ -55,15 +56,22 @@ def child_environment():
     return environment
 
 
-def verify_database_connection():
+def connect_and_lock():
+    """Connect and take the import lock, which updateDatabase.py takes as well.
+
+    Returns the connection, which holds the lock until it is closed, or None when
+    the lock is taken.
+    """
     connection = psycopg2.connect(**DB_PARAMS, connect_timeout=10)
-    try:
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT current_database();")
-            database_name = cursor.fetchone()[0]
-        log(f"Connected to PostgreSQL database {database_name!r}.")
-    finally:
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT current_database(), pg_try_advisory_lock(%s);", (DATA_IMPORT_LOCK_ID,))
+        database_name, locked = cursor.fetchone()
+    connection.commit()
+    if not locked:
         connection.close()
+        return None
+    log(f"Connected to PostgreSQL database {database_name!r}.")
+    return connection
 
 
 def selected_steps(start_at):
@@ -140,17 +148,26 @@ def main():
     log("Each stage starts only after its dependency completed successfully.")
     log("Do not run the individual import scripts concurrently with this command.")
 
+    lock_connection = None
     if not arguments.dry_run:
         try:
-            verify_database_connection()
+            lock_connection = connect_and_lock()
         except psycopg2.Error as error:
             log(f"Cannot connect to PostgreSQL: {error}")
             return 1
-
-    environment = child_environment()
-    for position, step in enumerate(steps, start=1):
-        if not run_step(step, position, len(steps), environment, arguments.dry_run):
+        if lock_connection is None:
+            log("A data update (updateDatabase.py) is running. Wait for it, and stop the timer first: "
+                "sudo systemctl stop df-insights-update.timer")
             return 1
+
+    try:
+        environment = child_environment()
+        for position, step in enumerate(steps, start=1):
+            if not run_step(step, position, len(steps), environment, arguments.dry_run):
+                return 1
+    finally:
+        if lock_connection is not None:
+            lock_connection.close()  # releases the lock
 
     if arguments.dry_run:
         log("Dry run completed.")

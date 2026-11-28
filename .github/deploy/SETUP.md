@@ -220,7 +220,8 @@ Day to day:
   `sudo -u deploy /srv/df-insights/.venv/bin/python -u /srv/df-insights/work/updateDatabase.py --since 2026-06-01`
 - **Pause it** during a full rebuild with `databaseSetupAll.py`:
   `sudo systemctl stop df-insights-update.timer`, and `start` it again afterwards.
-  Two updates never run at the same time; a second one exits right away.
+  Both share a database lock: an update that starts during the rebuild exits
+  right away, and the rebuild refuses to start while an update runs.
 - If the units change in the repo, copy them again as above and run
   `sudo systemctl daemon-reload`.
 
