@@ -26,6 +26,7 @@ work/
   config.py               Reads .env (database and server settings)
   databaseSetupAll.py     Runs the full database setup, step by step
   computedViews.py        Builds the materialized views used by the website
+  predictionPlots.py      Draws the correlation heatmaps shown on /prediction
   Helper.py               Filters, regions and resolutions shared by app and imports
   psqlDatabase/           Schema creation, SMARD/Open-Meteo import and SQL queries
   templates/              Jinja2 pages (index, features, usage, prediction, about)
@@ -139,6 +140,20 @@ Notes:
   sudo chown -R "$USER":"$(id -gn)" work/.cache
   .venv/bin/python -u work/databaseSetupAll.py --start-at forecast-weather
   ```
+
+### 5. Prediction heatmaps
+
+The `/prediction` page shows correlation heatmaps of the Dunkelflauten views.
+`work/predictionPlots.py` draws them from the database (no API calls) into
+`work/static/images/plots/`. That folder is not in git, so deploys never touch
+the images. Run it once after the views exist, and again whenever they are
+refreshed:
+
+```shell
+.venv/bin/python work/predictionPlots.py
+```
+
+All 21 images take about a minute and around 330 MB of memory.
 
 ## Running the app
 
