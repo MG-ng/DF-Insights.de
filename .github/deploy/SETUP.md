@@ -170,6 +170,18 @@ answering during the refresh. Then it redraws the /prediction heatmaps in
 has set up once. A systemd timer runs it four times a day (00:15, 06:15, 12:15
 and 18:15 UTC) as `deploy`, from the checkout, so a deploy also updates the job.
 
+On a server with 1 GB of RAM, add a swap file first, so the heatmap step
+(about 330 MB) never competes with Gunicorn and PostgreSQL for the last free
+memory:
+
+```shell
+sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
+sudo mkswap /swapfile && sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab     # keep it after a reboot
+echo 'vm.swappiness=10' | sudo tee /etc/sysctl.d/99-swappiness.conf && sudo sysctl -p /etc/sysctl.d/99-swappiness.conf
+free -m                                                       # Swap: 2047 total
+```
+
 Install it once (as `ubuntu`):
 
 ```shell
