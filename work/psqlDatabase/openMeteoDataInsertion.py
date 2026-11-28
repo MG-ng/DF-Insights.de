@@ -153,5 +153,5 @@ if __name__ == '__main__':
 			engine,
 			openmeteo,
 			str(year) + "-01-01",
-			str(year) + "-12-31" if year!=2026 else (str(year) + "-06-01"),  # More Weather than SMARD data needed
+			str(year) + "-12-31" if year!=2026 else (str(year) + "-11-27"),  # More Weather than SMARD data needed
 		)

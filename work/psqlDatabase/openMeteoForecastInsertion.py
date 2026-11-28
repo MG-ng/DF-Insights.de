@@ -143,4 +143,4 @@ if __name__ == "__main__":
 	openmeteo = create_openmeteo_client()
 
 	for model in models.values():
-		import_forecast_range( engine, openmeteo, model, "2024-06-01", "2026-06-01" )
+		import_forecast_range( engine, openmeteo, model, "2024-06-01", "2026-11-27" )
