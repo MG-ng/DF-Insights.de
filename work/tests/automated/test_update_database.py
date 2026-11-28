@@ -206,3 +206,17 @@ def test_hdf_export_replaces_the_file_atomically( tmp_path ):
 	write_hdf_atomically( pd.DataFrame( { "a": [ 3.0 ] } ), target )
 	assert pd.read_hdf( target ).to_dict( "list" ) == { "a": [ 3.0 ] }
 	assert [ path.name for path in tmp_path.iterdir() ] == [ "data.h5" ]
+
+
+def test_plot_step_runs_the_script_and_reports_failures( tmp_path, monkeypatch ):
+	script = tmp_path / "predictionPlots.py"
+	monkeypatch.setattr( updateDatabase, "PLOT_SCRIPT", script )
+	updateDatabase.draw_prediction_plots()  # missing script: nothing to do
+
+	script.write_text( "import pathlib, sys\npathlib.Path(sys.argv[0]).with_suffix('.done').touch()\n" )
+	updateDatabase.draw_prediction_plots()
+	assert script.with_suffix( ".done" ).exists()
+
+	script.write_text( "raise SystemExit(3)\n" )
+	with pytest.raises( RuntimeError, match = "status 3" ):
+		updateDatabase.draw_prediction_plots()

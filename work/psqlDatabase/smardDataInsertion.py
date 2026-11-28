@@ -24,7 +24,7 @@ def _create_session():
     session = Session()
     # SMARD answers the occasional request with a 5xx or drops it; retry those with a backoff
     retries = Retry(total=5, backoff_factor=1, status_forcelist=(429, 500, 502, 503, 504),
-                    allowed_methods=("GET",))
+                    allowed_methods=("GET",), respect_retry_after_header=False)
     session.mount("https://", HTTPAdapter(max_retries=retries))
     return session
 

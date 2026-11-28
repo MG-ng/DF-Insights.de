@@ -160,10 +160,11 @@ refreshes the materialized views:
 | weather  | Historical Open-Meteo weather from three days before the newest complete hour up to today |
 | forecast | Previous-run forecasts per model from four days before the newest stored hour up to today |
 | export   | Writes `work/static/data.h5` (and `data-<model>.h5`) for the Colab notebook, hourly from 2024 on (`work/exportColabData.py`) |
+| plots    | Redraws the /prediction heatmaps in `work/static/images/plots/` (`work/predictionPlots.py`), in its own process |
 
 Values are upserted or their time range is replaced, so running it twice changes
 nothing. Views are refreshed `CONCURRENTLY`, so the website keeps working; pass
-`--skip-views` to leave them alone, or `--skip-export` to skip the `.h5` files. Only one update runs per database at a time.
+`--skip-views` to leave them alone, `--skip-export` to skip the `.h5` files, or `--skip-plots` to skip the heatmaps. Only one update runs per database at a time.
 On the server a systemd timer runs it four times a day, see
 [Automatic data updates](.github/deploy/SETUP.md#automatic-data-updates).
 

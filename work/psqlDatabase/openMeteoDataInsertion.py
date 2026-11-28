@@ -42,7 +42,9 @@ def create_openmeteo_client(cache_name="openmeteo_archive", expire_after=-1):
 	incremental update passes a short expiry, so recent days are fetched again.
 	"""
 	cache_session = create_cached_http_session(cache_name, expire_after=expire_after)
-	retry_session = retry( cache_session, retries = 5, backoff_factor = 0.2 )
+	# Never wait out a Retry-After: after the daily limit Open-Meteo asks for hours, which would
+	# stall the scheduled update. Fail fast instead; the next run fetches the same range again.
+	retry_session = retry( cache_session, retries = 5, backoff_factor = 0.2, respect_retry_after_header = False )
 	return openmeteo_requests.Client( session = retry_session )
 
 

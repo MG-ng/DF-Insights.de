@@ -167,7 +167,8 @@ power data, Open-Meteo weather and previous-run forecasts) and refreshes the
 materialized views with `REFRESH ... CONCURRENTLY`, so the website keeps
 answering during the refresh. Then it writes the Colab datasets
 `work/static/data.h5` and `work/static/data-<model>.h5`, served at
-https://df-insights.de/static/data.h5. They are untracked, so deploys keep them. It needs a database that `databaseSetupAll.py`
+https://df-insights.de/static/data.h5, and redraws the /prediction heatmaps
+in `work/static/images/plots/`. Both are untracked, so deploys keep them. It needs a database that `databaseSetupAll.py`
 has set up once. A systemd timer runs it four times a day (00:15, 06:15, 12:15
 and 18:15 UTC) as `deploy`, from the checkout, so a deploy also updates the job.
 
@@ -197,6 +198,7 @@ ExecStart=
 ExecStart=/home/ubuntu/work/.venv/bin/python -u /home/ubuntu/work/work/updateDatabase.py
 ReadWritePaths=
 ReadWritePaths=-/home/ubuntu/work/work/.cache /home/ubuntu/work/work/static
+Environment=MPLCONFIGDIR=/home/ubuntu/work/work/.cache/matplotlib
 ProtectHome=false
 ```
 

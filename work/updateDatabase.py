@@ -9,6 +9,7 @@ Fetches only what is new since the last run and refreshes the materialized views
 3. Open-Meteo previous-run forecasts: per model, from four days before the newest stored hour to today.
 4. All materialized views, refreshed CONCURRENTLY where possible so the website keeps working.
 5. The Colab datasets static/data.h5 and static/data-<model>.h5 (exportColabData.py).
+6. The /prediction heatmaps in static/images/plots/ (predictionPlots.py, when present).
 
 The database must have been set up once with databaseSetupAll.py. Meant to run on a timer
 (see .github/deploy/df-insights-update.timer), but can also be run by hand:
@@ -20,6 +21,7 @@ The database must have been set up once with databaseSetupAll.py. Meant to run o
 All times are UTC.
 """
 import argparse
+import subprocess  # nosec B404 # runs this repo's own plot script with the current Python
 import sys
 import time
 from datetime import date, datetime, timedelta, timezone
@@ -41,6 +43,8 @@ SOURCES = ("smard", "weather", "forecast")
 LOCK_ID = 0x0DF1_05E7  # pg_advisory_lock key: only one update at a time per database
 WEATHER_OVERLAP = timedelta(days=3)    # archive data for the last days is still being filled in
 FORECAST_OVERLAP = timedelta(days=4)   # previous_day1..3 of an hour arrive up to three days later
+PLOT_SCRIPT = WORK_DIR / "predictionPlots.py"
+PLOT_TIMEOUT_SECONDS = 30 * 60
 
 
 def log(message):
@@ -164,13 +168,33 @@ def export_datasets():
     export_colab_data(log=log)
 
 
+def draw_prediction_plots():
+    """Redraw the /prediction heatmaps from the refreshed views.
+
+    Runs in its own process, so matplotlib's memory (about 330 MB at its peak) is
+    released before the next run instead of staying with this one.
+    """
+    if not PLOT_SCRIPT.is_file():
+        log(f"{PLOT_SCRIPT.name} not found, no plots to draw.")
+        return
+    result = subprocess.run(  # nosec B603 # the current Python running a script from this repo, no shell
+        [sys.executable, "-u", str(PLOT_SCRIPT)],
+        cwd=WORK_DIR.parent,
+        timeout=PLOT_TIMEOUT_SECONDS,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(f"{PLOT_SCRIPT.name} exited with status {result.returncode}")
+
+
 def parse_arguments(argv=None):
     parser = argparse.ArgumentParser(description="Fetch the newest SMARD and Open-Meteo data and refresh the views.")
     parser.add_argument("--only", action="append", choices=SOURCES,
                         help="Update only this source (repeatable). Default: all.")
     parser.add_argument("--skip-views", action="store_true",
-                        help="Do not refresh the materialized views (and do not export the datasets).")
+                        help="Do not refresh the materialized views (and skip the export and plots).")
     parser.add_argument("--skip-export", action="store_true", help="Do not write static/data*.h5.")
+    parser.add_argument("--skip-plots", action="store_true", help="Do not redraw the /prediction heatmaps.")
     parser.add_argument("--since", type=date.fromisoformat, metavar="YYYY-MM-DD",
                         help="Refetch everything from this UTC date on instead of from the newest stored data.")
     return parser.parse_args(argv)
@@ -226,6 +250,13 @@ def main(argv=None):
                 except Exception as error:
                     failures.append("export")
                     log(f"Exporting the datasets failed: {error!r}")
+            if not arguments.skip_plots and "views" not in failures:
+                log("Drawing the prediction heatmaps ...")
+                try:
+                    draw_prediction_plots()
+                except Exception as error:
+                    failures.append("plots")
+                    log(f"Drawing the prediction heatmaps failed: {error!r}")
     finally:
         connection.close()  # also releases the advisory lock
 
