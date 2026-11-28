@@ -21,6 +21,10 @@ ExecStart=/srv/df-insights/.venv/bin/python -u /srv/df-insights/work/updateDatab
 Nice=10
 IOSchedulingClass=idle
 TimeoutStartSec=2h
+# On the 1 GB server: if the job (about 110 MB, plus about 330 MB while the plots are
+# drawn) ever needs more, the kernel kills this job, not Gunicorn or PostgreSQL.
+MemoryMax=700M
+OOMPolicy=kill
 # The job only writes its API cache and the plots; everything else stays read-only
 NoNewPrivileges=true
 PrivateTmp=true
